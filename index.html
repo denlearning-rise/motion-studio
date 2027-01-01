@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Motion Studio — Deterministic Canvas &amp; WebCodecs Renderer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1>Motion Studio</h1>
+        <span class="badge">MVP</span>
+      </div>
+      <div class="topbar-meta">
+        <span id="webcodecs-status" class="status-pill status-ok">WebCodecs Ready</span>
+      </div>
+    </header>
+
+    <!-- Main 3-Panel Workspace -->
+    <main class="workspace">
+      <!-- Left Panel: Code Editor -->
+      <section class="panel panel-editor" aria-label="Code Editor">
+        <div class="panel-header panel-header-editor">
+          <div class="editor-header-top">
+            <div class="panel-title">
+              <h2>Animation Script</h2>
+              <span id="contract-hint" class="hint">renderFrame(ctx, width, height, time, duration)</span>
+            </div>
+            <div class="mode-toggle" role="tablist" aria-label="Engine Mode">
+              <button id="btn-mode-2d" class="mode-btn is-active" data-mode="2d" type="button" role="tab" aria-selected="true">
+                2D Canvas
+              </button>
+              <button id="btn-mode-3d" class="mode-btn" data-mode="3d" type="button" role="tab" aria-selected="false">
+                3D (Three.js)
+              </button>
+              <button id="btn-mode-html" class="mode-btn" data-mode="html" type="button" role="tab" aria-selected="false">
+                HTML / SVG
+              </button>
+            </div>
+          </div>
+          <div class="panel-actions editor-actions">
+            <span id="copy-toast" class="copy-toast is-hidden" role="status" aria-live="polite">Prompt disalin!</span>
+            <button id="btn-copy-prompt" class="btn btn-ghost btn-sm" type="button" title="Salin AI Prompt terstruktur sesuai mode aktif">
+              Copy AI Prompt
+            </button>
+            <button id="btn-reset-code" class="btn btn-ghost btn-sm" type="button" title="Reset ke template bawaan">
+              Reset
+            </button>
+            <button id="btn-run-preview" class="btn btn-primary btn-sm" type="button" title="Run Preview (Ctrl+Enter)">
+              Run Preview
+            </button>
+          </div>
+        </div>
+
+        <div class="editor-wrapper">
+          <textarea
+            id="code-editor"
+            class="code-editor"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            autocorrect="off"
+            aria-label="JavaScript animation code"
+          ></textarea>
+        </div>
+
+        <div id="error-box" class="error-box is-ok" role="status" aria-live="polite">
+          <span class="error-dot" aria-hidden="true"></span>
+          <pre id="error-message" class="error-message">Ready — tidak ada error.</pre>
+        </div>
+      </section>
+
+      <!-- Center Panel: Live Preview Canvas -->
+      <section class="panel panel-preview" aria-label="Live Preview">
+        <div class="panel-header">
+          <div class="panel-title">
+            <h2>Live Preview</h2>
+            <span id="preview-resolution-label" class="hint">1920 × 1080</span>
+          </div>
+          <div class="aspect-group" role="group" aria-label="Aspect Ratio">
+            <button class="aspect-btn is-active" data-aspect="16:9" type="button">16:9</button>
+            <button class="aspect-btn" data-aspect="9:16" type="button">9:16</button>
+            <button class="aspect-btn" data-aspect="1:1" type="button">1:1</button>
+            <button class="aspect-btn" data-aspect="4:5" type="button">4:5</button>
+          </div>
+        </div>
+
+        <div class="stage-container">
+          <div id="canvas-frame" class="canvas-frame">
+            <canvas id="preview-canvas"></canvas>
+            <canvas id="preview-canvas-3d" class="is-hidden"></canvas>
+            <iframe
+              id="preview-iframe"
+              class="preview-iframe is-hidden"
+              sandbox="allow-scripts allow-same-origin"
+              title="HTML/SVG Preview"
+            ></iframe>
+          </div>
+        </div>
+
+        <div class="transport-bar">
+          <div class="transport-buttons">
+            <button id="btn-play-pause" class="btn btn-secondary btn-sm" type="button">
+              Pause
+            </button>
+            <button id="btn-restart" class="btn btn-ghost btn-sm" type="button">
+              Restart
+            </button>
+          </div>
+
+          <div class="timeline-control">
+            <input
+              id="timeline-slider"
+              type="range"
+              min="0"
+              max="5"
+              step="0.001"
+              value="0"
+              aria-label="Timeline scrubber"
+            />
+          </div>
+
+          <div class="time-readout" id="time-readout">
+            0.00s / 5.00s
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Render Settings -->
+      <aside class="panel panel-settings" aria-label="Render Settings">
+        <div class="panel-header">
+          <div class="panel-title">
+            <h2>Render Settings</h2>
+            <span class="hint">Deterministic H.264</span>
+          </div>
+        </div>
+
+        <div class="settings-body">
+          <div class="form-group">
+            <label for="setting-resolution">Resolusi</label>
+            <select id="setting-resolution">
+              <option value="1080p" selected>1080p Full HD</option>
+              <option value="4k">4K UHD (3840×2160 base)</option>
+            </select>
+            <span id="computed-dimensions" class="field-note">Output: 1920 × 1080 px</span>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="setting-fps">FPS</label>
+              <select id="setting-fps">
+                <option value="30">30 FPS</option>
+                <option value="60" selected>60 FPS</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="setting-duration">Durasi (detik)</label>
+              <input id="setting-duration" type="number" min="0.5" max="120" step="0.5" value="5" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="setting-bitrate">Bitrate (Mbps)</label>
+            <input id="setting-bitrate" type="number" min="1" max="150" step="1" value="40" />
+          </div>
+
+          <div class="form-group">
+            <label for="setting-background">Background</label>
+            <select id="setting-background">
+              <option value="solid" selected>Solid</option>
+              <option value="greenscreen">Green Screen (#00ff00)</option>
+              <option value="transparent">Transparan</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="solid-color-group">
+            <label for="setting-bg-color">Warna Solid</label>
+            <div class="color-input-row">
+              <input id="setting-bg-color" type="color" value="#0b0e14" />
+              <span id="bg-color-hex" class="mono-tag">#0b0e14</span>
+            </div>
+          </div>
+
+          <p id="transparent-note" class="field-note is-hidden">
+            Preview menampilkan checkerboard transparan. Export WebM (Alpha) memakai software VP9/VP8, atau pilih Export PNG Sequence (.ZIP) untuk alpha lossless.
+          </p>
+
+          <div class="divider"></div>
+
+          <div class="export-actions">
+            <button id="btn-export-mp4" class="btn btn-accent" type="button">
+              Export MP4
+            </button>
+            <button id="btn-export-png-zip" class="btn btn-secondary btn-block is-hidden" type="button">
+              Export PNG Sequence (.ZIP)
+            </button>
+            <button id="btn-cancel-export" class="btn btn-danger is-hidden" type="button">
+              Cancel Render
+            </button>
+          </div>
+
+          <div class="render-progress-card">
+            <div class="progress-header">
+              <span id="render-status-text">Siap render</span>
+              <span id="render-percent-text" class="mono-tag">0%</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="render-progress-track">
+              <div class="progress-fill" id="render-progress-fill"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="render-frame-text">0 / 0 frames</span>
+              <span id="render-codec-text">H.264 · No Audio</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
