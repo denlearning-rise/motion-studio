@@ -225,17 +225,22 @@ async function createFrameProducer({
   };
 }
 
-function surfaceToPngBlob(surface) {
+function surfaceToImageBlob(surface, mimeType = 'image/png', quality) {
   try {
     if (typeof surface.convertToBlob === 'function') {
-      return surface.convertToBlob({ type: 'image/png' });
+      const opts = quality !== undefined ? { type: mimeType, quality } : { type: mimeType };
+      return surface.convertToBlob(opts);
     }
     return new Promise((resolve, reject) => {
       try {
-        surface.toBlob((blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error('Gagal mengonversi frame canvas ke PNG.'));
-        }, 'image/png');
+        surface.toBlob(
+          (blob) => {
+            if (blob) resolve(blob);
+            else reject(new Error(`Gagal mengonversi frame canvas ke ${mimeType}.`));
+          },
+          mimeType,
+          quality
+        );
       } catch (err) {
         if (err?.name === 'SecurityError') {
           reject(
@@ -258,6 +263,10 @@ function surfaceToPngBlob(surface) {
     }
     return Promise.reject(err);
   }
+}
+
+function surfaceToPngBlob(surface) {
+  return surfaceToImageBlob(surface, 'image/png');
 }
 
 /**
@@ -298,6 +307,57 @@ export async function renderSinglePNG({
       blob,
       codec: 'PNG RGBA',
       extension: 'png',
+    };
+  } finally {
+    producer.cleanup();
+  }
+}
+
+/**
+ * Render 1 frame deterministik pada timestamp tertentu menjadi JPEG.
+ * Jika mode background transparan, diratakan ke warna solid fallback.
+ */
+export async function renderSingleJPG({
+  engineMode = '2d',
+  renderFn,
+  threeHooks,
+  htmlCode,
+  width,
+  height,
+  time = 0,
+  duration,
+  speed = 1,
+  bgConfig,
+  quality = 0.92,
+}) {
+  const safeSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1;
+  const effectiveBg =
+    bgConfig?.mode === 'transparent'
+      ? { mode: 'solid', color: bgConfig?.color || '#ffffff' }
+      : bgConfig;
+
+  const producer = await createFrameProducer({
+    engineMode,
+    renderFn,
+    threeHooks,
+    htmlCode,
+    width,
+    height,
+    duration,
+    bgConfig: effectiveBg,
+  });
+
+  try {
+    const frameResult = await producer.renderAt(time * safeSpeed);
+    if (!frameResult.ok) {
+      throw frameResult.error;
+    }
+
+    const blob = await surfaceToImageBlob(producer.surface, 'image/jpeg', quality);
+    return {
+      blob,
+      codec: `JPEG (${quality})`,
+      extension: 'jpg',
     };
   } finally {
     producer.cleanup();

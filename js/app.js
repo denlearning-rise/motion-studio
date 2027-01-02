@@ -17,6 +17,7 @@ import {
   renderDeterministicVideo,
   renderDeterministicPNGSequence,
   renderSinglePNG,
+  renderSingleJPG,
   triggerVideoDownload,
 } from './renderer.js';
 
@@ -67,6 +68,7 @@ const els = {
 
   btnExportMp4: document.getElementById('btn-export-mp4'),
   btnExportPng: document.getElementById('btn-export-png'),
+  btnExportJpg: document.getElementById('btn-export-jpg'),
   btnExportPngZip: document.getElementById('btn-export-png-zip'),
   btnCancelExport: document.getElementById('btn-cancel-export'),
   renderStatusText: document.getElementById('render-status-text'),
@@ -411,6 +413,7 @@ function setExportingState(exporting) {
   state.isExporting = exporting;
   els.btnExportMp4.disabled = exporting;
   els.btnExportPng.disabled = exporting;
+  els.btnExportJpg.disabled = exporting;
   els.btnExportPngZip.disabled = exporting;
   els.btnCancelExport.classList.toggle('is-hidden', !exporting);
 
@@ -447,9 +450,11 @@ function updateProgressUI({ frameIndex, totalFrames, percent, statusText, codec 
   }
 }
 
-async function handleExportSinglePNG() {
+async function handleExportSingleImage(format = 'png') {
   if (state.isExporting) return;
 
+  const isJpg = format === 'jpg';
+  const label = isJpg ? 'JPG' : 'PNG';
   const targetTime =
     els.settingPngSource.value === 'zero' ? 0 : state.currentTime;
 
@@ -462,6 +467,7 @@ async function handleExportSinglePNG() {
 
   const [width, height] = getExportDimensions();
   els.btnExportPng.disabled = true;
+  els.btnExportJpg.disabled = true;
   els.btnExportMp4.disabled = true;
   els.btnExportPngZip.disabled = true;
 
@@ -469,12 +475,13 @@ async function handleExportSinglePNG() {
     frameIndex: 0,
     totalFrames: 1,
     percent: 25,
-    statusText: 'Merender PNG...',
-    codec: 'PNG RGBA',
+    statusText: `Merender ${label}...`,
+    codec: isJpg ? 'JPEG (0.92)' : 'PNG RGBA',
   });
 
   try {
-    const { blob, codec } = await renderSinglePNG({
+    const rendererFn = isJpg ? renderSingleJPG : renderSinglePNG;
+    const { blob, codec, extension } = await rendererFn({
       engineMode: state.engineMode,
       renderFn: state.renderFn,
       threeHooks: state.threeHooks,
@@ -491,11 +498,11 @@ async function handleExportSinglePNG() {
       frameIndex: 1,
       totalFrames: 1,
       percent: 100,
-      statusText: 'PNG exported',
+      statusText: `${label} exported`,
       codec,
     });
 
-    const filename = `motion-studio-${state.resolution}-t${targetTime.toFixed(2)}s.png`;
+    const filename = `motion-studio-${state.resolution}-t${targetTime.toFixed(2)}s.${extension}`;
     triggerVideoDownload(blob, filename);
   } catch (err) {
     setErrorStatus(err);
@@ -503,11 +510,12 @@ async function handleExportSinglePNG() {
       frameIndex: 0,
       totalFrames: 1,
       percent: 0,
-      statusText: 'Export PNG gagal — cek error',
+      statusText: `Export ${label} gagal — cek error`,
     });
   } finally {
     if (!state.isExporting) {
       els.btnExportPng.disabled = false;
+      els.btnExportJpg.disabled = false;
       els.btnExportMp4.disabled = false;
       els.btnExportPngZip.disabled = false;
     }
@@ -839,7 +847,8 @@ function bindEvents() {
   });
 
   els.btnExportMp4.addEventListener('click', () => runExport('video'));
-  els.btnExportPng.addEventListener('click', handleExportSinglePNG);
+  els.btnExportPng.addEventListener('click', () => handleExportSingleImage('png'));
+  els.btnExportJpg.addEventListener('click', () => handleExportSingleImage('jpg'));
   els.btnExportPngZip.addEventListener('click', () => runExport('png-zip'));
 
   els.btnCancelExport.addEventListener('click', () => {
