@@ -226,15 +226,82 @@ async function createFrameProducer({
 }
 
 function surfaceToPngBlob(surface) {
-  if (typeof surface.convertToBlob === 'function') {
-    return surface.convertToBlob({ type: 'image/png' });
+  try {
+    if (typeof surface.convertToBlob === 'function') {
+      return surface.convertToBlob({ type: 'image/png' });
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        surface.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('Gagal mengonversi frame canvas ke PNG.'));
+        }, 'image/png');
+      } catch (err) {
+        if (err?.name === 'SecurityError') {
+          reject(
+            new Error(
+              'Canvas terkena taint (aset eksternal lintas-origin). Gunakan SVG/aset inline atau CORS-enabled.'
+            )
+          );
+        } else {
+          reject(err);
+        }
+      }
+    });
+  } catch (err) {
+    if (err?.name === 'SecurityError') {
+      return Promise.reject(
+        new Error(
+          'Canvas terkena taint (aset eksternal lintas-origin). Gunakan SVG/aset inline atau CORS-enabled.'
+        )
+      );
+    }
+    return Promise.reject(err);
   }
-  return new Promise((resolve, reject) => {
-    surface.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error('Gagal mengonversi frame canvas ke PNG.'));
-    }, 'image/png');
+}
+
+/**
+ * Render 1 frame deterministik pada timestamp tertentu menjadi PNG RGBA.
+ */
+export async function renderSinglePNG({
+  engineMode = '2d',
+  renderFn,
+  threeHooks,
+  htmlCode,
+  width,
+  height,
+  time = 0,
+  duration,
+  speed = 1,
+  bgConfig,
+}) {
+  const safeSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1;
+  const producer = await createFrameProducer({
+    engineMode,
+    renderFn,
+    threeHooks,
+    htmlCode,
+    width,
+    height,
+    duration,
+    bgConfig,
   });
+
+  try {
+    const frameResult = await producer.renderAt(time * safeSpeed);
+    if (!frameResult.ok) {
+      throw frameResult.error;
+    }
+
+    const blob = await surfaceToPngBlob(producer.surface);
+    return {
+      blob,
+      codec: 'PNG RGBA',
+      extension: 'png',
+    };
+  } finally {
+    producer.cleanup();
+  }
 }
 
 /**

@@ -199,9 +199,20 @@
 
           <div class="divider"></div>
 
+          <div class="form-group">
+            <label for="setting-png-source">Sumber Frame PNG</label>
+            <select id="setting-png-source">
+              <option value="playhead" selected>Frame Aktif (Playhead)</option>
+              <option value="zero">Frame 0 (t = 0)</option>
+            </select>
+          </div>
+
           <div class="export-actions">
             <button id="btn-export-mp4" class="btn btn-accent" type="button">
               Export MP4
+            </button>
+            <button id="btn-export-png" class="btn btn-secondary btn-block" type="button">
+              Export PNG
             </button>
             <button id="btn-export-png-zip" class="btn btn-secondary btn-block is-hidden" type="button">
               Export PNG Sequence (.ZIP)

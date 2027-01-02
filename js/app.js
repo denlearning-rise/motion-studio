@@ -16,6 +16,7 @@ import {
   isWebCodecsSupported,
   renderDeterministicVideo,
   renderDeterministicPNGSequence,
+  renderSinglePNG,
   triggerVideoDownload,
 } from './renderer.js';
 
@@ -62,8 +63,10 @@ const els = {
   settingBgColor: document.getElementById('setting-bg-color'),
   bgColorHex: document.getElementById('bg-color-hex'),
   transparentNote: document.getElementById('transparent-note'),
+  settingPngSource: document.getElementById('setting-png-source'),
 
   btnExportMp4: document.getElementById('btn-export-mp4'),
+  btnExportPng: document.getElementById('btn-export-png'),
   btnExportPngZip: document.getElementById('btn-export-png-zip'),
   btnCancelExport: document.getElementById('btn-cancel-export'),
   renderStatusText: document.getElementById('render-status-text'),
@@ -407,6 +410,7 @@ function animationLoop(now) {
 function setExportingState(exporting) {
   state.isExporting = exporting;
   els.btnExportMp4.disabled = exporting;
+  els.btnExportPng.disabled = exporting;
   els.btnExportPngZip.disabled = exporting;
   els.btnCancelExport.classList.toggle('is-hidden', !exporting);
 
@@ -419,6 +423,7 @@ function setExportingState(exporting) {
     els.settingSpeed,
     els.settingBackground,
     els.settingBgColor,
+    els.settingPngSource,
     els.btnRunPreview,
     els.btnResetCode,
     els.btnCopyPrompt,
@@ -439,6 +444,73 @@ function updateProgressUI({ frameIndex, totalFrames, percent, statusText, codec 
   }
   if (codec) {
     els.renderCodecText.textContent = `${codec} · No Audio`;
+  }
+}
+
+async function handleExportSinglePNG() {
+  if (state.isExporting) return;
+
+  const targetTime =
+    els.settingPngSource.value === 'zero' ? 0 : state.currentTime;
+
+  const compiledOk = await compileAndRunPreview();
+  let ready = false;
+  if (state.engineMode === '3d') ready = Boolean(state.threeHooks);
+  else if (state.engineMode === 'html') ready = state.htmlReady;
+  else ready = Boolean(state.renderFn);
+  if (!compiledOk || !ready) return;
+
+  const [width, height] = getExportDimensions();
+  els.btnExportPng.disabled = true;
+  els.btnExportMp4.disabled = true;
+  els.btnExportPngZip.disabled = true;
+
+  updateProgressUI({
+    frameIndex: 0,
+    totalFrames: 1,
+    percent: 25,
+    statusText: 'Merender PNG...',
+    codec: 'PNG RGBA',
+  });
+
+  try {
+    const { blob, codec } = await renderSinglePNG({
+      engineMode: state.engineMode,
+      renderFn: state.renderFn,
+      threeHooks: state.threeHooks,
+      htmlCode: els.codeEditor.value,
+      width,
+      height,
+      time: targetTime,
+      duration: state.duration,
+      speed: state.speed,
+      bgConfig: getBgConfig(),
+    });
+
+    updateProgressUI({
+      frameIndex: 1,
+      totalFrames: 1,
+      percent: 100,
+      statusText: 'PNG exported',
+      codec,
+    });
+
+    const filename = `motion-studio-${state.resolution}-t${targetTime.toFixed(2)}s.png`;
+    triggerVideoDownload(blob, filename);
+  } catch (err) {
+    setErrorStatus(err);
+    updateProgressUI({
+      frameIndex: 0,
+      totalFrames: 1,
+      percent: 0,
+      statusText: 'Export PNG gagal — cek error',
+    });
+  } finally {
+    if (!state.isExporting) {
+      els.btnExportPng.disabled = false;
+      els.btnExportMp4.disabled = false;
+      els.btnExportPngZip.disabled = false;
+    }
   }
 }
 
@@ -767,6 +839,7 @@ function bindEvents() {
   });
 
   els.btnExportMp4.addEventListener('click', () => runExport('video'));
+  els.btnExportPng.addEventListener('click', handleExportSinglePNG);
   els.btnExportPngZip.addEventListener('click', () => runExport('png-zip'));
 
   els.btnCancelExport.addEventListener('click', () => {

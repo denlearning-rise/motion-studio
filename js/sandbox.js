@@ -688,9 +688,16 @@ export async function rasterizeIframeToCanvas(iframe, ctx, width, height, bgConf
   img.height = height;
 
   await new Promise((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = () =>
+    img.onload = () => {
+      img.onload = null;
+      img.onerror = null;
+      resolve();
+    };
+    img.onerror = () => {
+      img.onload = null;
+      img.onerror = null;
       reject(new Error('Gagal merasterisasi DOM/SVG ke canvas export.'));
+    };
     img.src = dataUrl;
   });
 
@@ -703,4 +710,5 @@ export async function rasterizeIframeToCanvas(iframe, ctx, width, height, bgConf
   }
 
   ctx.drawImage(img, 0, 0, width, height);
+  img.src = '';
 }
