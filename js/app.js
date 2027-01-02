@@ -56,6 +56,7 @@ const els = {
   settingFps: document.getElementById('setting-fps'),
   settingDuration: document.getElementById('setting-duration'),
   settingBitrate: document.getElementById('setting-bitrate'),
+  settingSpeed: document.getElementById('setting-speed'),
   settingBackground: document.getElementById('setting-background'),
   solidColorGroup: document.getElementById('solid-color-group'),
   settingBgColor: document.getElementById('setting-bg-color'),
@@ -86,6 +87,7 @@ const state = {
   resolution: '1080p',
   fps: 60,
   duration: 5,
+  speed: 1,
   bitrateMbps: 40,
   bgMode: 'solid',
   bgColor: '#0b0e14',
@@ -220,11 +222,13 @@ function syncTimelineUI() {
 }
 
 function renderSinglePreviewFrame() {
+  const animTime = state.currentTime * state.speed;
+
   if (state.engineMode === 'html') {
     if (!state.htmlReady) return;
     const result = executeFrameHtml(
       els.previewIframe,
-      state.currentTime,
+      animTime,
       state.duration
     );
     if (!result.ok) {
@@ -239,7 +243,7 @@ function renderSinglePreviewFrame() {
     if (!state.threeSession) return;
     const result = executeFrame3D(
       state.threeSession,
-      state.currentTime,
+      animTime,
       state.duration
     );
     if (!result.ok) {
@@ -256,7 +260,7 @@ function renderSinglePreviewFrame() {
     previewCtx,
     els.previewCanvas.width,
     els.previewCanvas.height,
-    state.currentTime,
+    animTime,
     state.duration,
     getBgConfig()
   );
@@ -412,6 +416,7 @@ function setExportingState(exporting) {
     els.settingFps,
     els.settingDuration,
     els.settingBitrate,
+    els.settingSpeed,
     els.settingBackground,
     els.settingBgColor,
     els.btnRunPreview,
@@ -492,6 +497,7 @@ async function runExport(mode = 'video') {
           height,
           fps: state.fps,
           duration: state.duration,
+          speed: state.speed,
           bgConfig: getBgConfig(),
           signal: abortController.signal,
           onProgress: progressHandler,
@@ -505,6 +511,7 @@ async function runExport(mode = 'video') {
           height,
           fps: state.fps,
           duration: state.duration,
+          speed: state.speed,
           bitrateMbps: state.bitrateMbps,
           bgConfig: getBgConfig(),
           signal: abortController.signal,
@@ -598,7 +605,7 @@ Spesifikasi Render Saat Ini:
 ${contractSpec}
 
 Aturan Wajib:
-1. Kecepatan animasi independen dari duration: gunakan \`time\` secara langsung atau konstanta siklus tetap (misalnya \`const cycleSeconds = 5; const progress = (time % cycleSeconds) / cycleSeconds;\` dengan \`angle = progress * Math.PI * 2\`) untuk mengatur kecepatan animasi yang seamless loop. JANGAN pernah membagi \`time\` dengan \`duration\` kecuali diminta eksplisit, agar mengubah durasi render tidak memperlambat atau mempercepat animasi.
+1. Kecepatan animasi WAJIB independen dari \`duration\`: hitung semua gerakan berdasarkan waktu absolut \`time\` (dalam detik) atau konstanta siklus tetap \`CYCLE_SECONDS\` / \`speed\` (misalnya \`const CYCLE_SECONDS = 5; const progress = (time % CYCLE_SECONDS) / CYCLE_SECONDS;\` atau \`const angle = (time * Math.PI * 2) / CYCLE_SECONDS;\`). JANGAN PERNAH membagi \`time / duration\` untuk animasi loop/kontinu karena \`duration\` hanya menentukan panjang durasi video/export, bukan kecepatan gerak.
 2. Deterministik: jangan gunakan Math.random() di dalam fungsi render/update per frame (gunakan fungsi sinus/kosinus atau posisi pre-computed).
 3. Tanpa teks, watermark, logo, atau merek berhak cipta apa pun.
 4. Berikan hanya kode siap pakai yang bersih dan terstruktur rapi.`;
@@ -730,6 +737,21 @@ function bindEvents() {
     const val = parseFloat(e.target.value);
     state.bitrateMbps = Number.isFinite(val) && val >= 1 ? Math.min(150, val) : 40;
     e.target.value = String(state.bitrateMbps);
+  });
+
+  els.settingSpeed.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value);
+    if (Number.isFinite(val) && val >= 0.1 && val <= 5) {
+      state.speed = val;
+      renderSinglePreviewFrame();
+    }
+  });
+
+  els.settingSpeed.addEventListener('change', (e) => {
+    const val = parseFloat(e.target.value);
+    state.speed = Number.isFinite(val) && val >= 0.1 ? Math.min(5, val) : 1;
+    e.target.value = String(state.speed);
+    renderSinglePreviewFrame();
   });
 
   els.settingBackground.addEventListener('change', (e) => {

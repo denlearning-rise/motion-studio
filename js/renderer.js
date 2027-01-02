@@ -249,10 +249,12 @@ export async function renderDeterministicPNGSequence({
   height,
   fps,
   duration,
+  speed = 1,
   bgConfig,
   onProgress,
   signal,
 }) {
+  const safeSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1;
   const totalFrames = Math.max(1, Math.round(duration * fps));
   const padLen = Math.max(4, String(totalFrames).length);
   const producer = await createFrameProducer({
@@ -274,7 +276,7 @@ export async function renderDeterministicPNGSequence({
       }
 
       const time = i / fps;
-      const frameResult = await producer.renderAt(time);
+      const frameResult = await producer.renderAt(time * safeSpeed);
       if (!frameResult.ok) {
         throw frameResult.error;
       }
@@ -342,6 +344,7 @@ export async function renderDeterministicVideo({
   height,
   fps,
   duration,
+  speed = 1,
   bitrateMbps,
   bgConfig,
   onProgress,
@@ -390,6 +393,7 @@ export async function renderDeterministicVideo({
         height,
         fps,
         duration,
+        speed,
         bgConfig,
         onProgress,
         signal,
@@ -446,6 +450,8 @@ export async function renderDeterministicVideo({
     bgConfig,
   });
 
+  const safeSpeed = Number.isFinite(speed) && speed > 0 ? speed : 1;
+
   try {
     for (let i = 0; i < totalFrames; i++) {
       if (signal?.aborted) {
@@ -456,7 +462,7 @@ export async function renderDeterministicVideo({
       }
 
       const time = i / fps;
-      const frameResult = await producer.renderAt(time);
+      const frameResult = await producer.renderAt(time * safeSpeed);
       if (!frameResult.ok) {
         throw frameResult.error;
       }

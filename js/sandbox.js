@@ -7,8 +7,9 @@ export const DEFAULT_ANIMATION_CODE = `// Kontrak wajib: renderFrame(ctx, width,
 // agar proporsi tetap presisi di 1080p, 4K, 9:16, 1:1, maupun 4:5.
 
 function renderFrame(ctx, width, height, time, duration) {
-  const cycleSeconds = 5;
-  const progress = (time % cycleSeconds) / cycleSeconds; // 0.0 -> 1.0 siklus tetap (kecepatan independen dari duration)
+  // CYCLE_SECONDS mengatur kecepatan siklus; duration hanya menentukan panjang video
+  const CYCLE_SECONDS = 5;
+  const progress = (time % CYCLE_SECONDS) / CYCLE_SECONDS; // 0.0 -> 1.0
   const tau = Math.PI * 2;
   const angle = progress * tau;
 
@@ -238,8 +239,9 @@ function setupScene(THREE, scene, camera, width, height) {
 }
 
 function updateScene(THREE, scene, camera, time, duration) {
-  const cycleSeconds = 5;
-  const progress = (time % cycleSeconds) / cycleSeconds;
+  // CYCLE_SECONDS mengatur kecepatan siklus; duration hanya menentukan panjang video
+  const CYCLE_SECONDS = 5;
+  const progress = (time % CYCLE_SECONDS) / CYCLE_SECONDS;
   const tau = Math.PI * 2;
   const angle = progress * tau;
 
@@ -530,8 +532,9 @@ export const DEFAULT_ANIMATION_HTML_CODE = `<!DOCTYPE html>
       }
 
       window.setFrame = function (time, duration) {
-        const cycleSeconds = 5;
-        const progress = (time % cycleSeconds) / cycleSeconds;
+        // CYCLE_SECONDS mengatur kecepatan siklus; duration hanya menentukan panjang video
+        const CYCLE_SECONDS = 5;
+        const progress = (time % CYCLE_SECONDS) / CYCLE_SECONDS;
         const tau = Math.PI * 2;
         const angle = progress * tau;
 
